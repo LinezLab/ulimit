@@ -63,7 +63,7 @@ final appLimitsProvider = StreamProvider<List<AppLimitView>>((ref) {
   final query = db.customSelect(
     '''
     SELECT al.package_name AS package_name, al.daily_limit_seconds AS daily_limit_seconds,
-           al.enabled AS enabled, ${mergedUsageSecondsSql} AS used_seconds
+           al.enabled AS enabled, $mergedUsageSecondsSql AS used_seconds
     FROM app_limits al
     LEFT JOIN app_usage usage ON usage.package_name = al.package_name AND usage.day = ?
     ORDER BY used_seconds DESC

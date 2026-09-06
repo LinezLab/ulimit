@@ -79,7 +79,7 @@ void main() {
 
   // permanent
   d = resolvePackage(
-    base(manual: [ManualRule(packageName: 'com.ig', permanent: true)]),
+    base(manual: [const ManualRule(packageName: 'com.ig', permanent: true)]),
     'com.ig',
   );
   check('permanent blocks', d.appBlocked, true);
@@ -92,7 +92,7 @@ void main() {
   check('limit until EOD', d.until, DateTime(2026, 8, 26));
 
   // group limit
-  final group = GroupRule(limitSeconds: 3600, packages: ['com.ig', 'com.rd', 'com.fb']);
+  const group = GroupRule(limitSeconds: 3600, packages: ['com.ig', 'com.rd', 'com.fb']);
   final groupInput = base(
     usage: {'com.ig': 2400, 'com.rd': 1200, 'com.fb': 600},
     groups: [group],
@@ -115,7 +115,7 @@ void main() {
   check('focus reason', d.reason, BlockReason.focus);
 
   // bedtime overnight 23:00 → 06:30
-  final bedtime = BedtimeState(
+  const bedtime = BedtimeState(
     startMinutes: 23 * 60,
     endMinutes: 6 * 60 + 30,
     selectedApps: ['com.ig'],
@@ -159,7 +159,7 @@ void main() {
 
   // app block implies internet block
   d = resolvePackage(
-    base(manual: [ManualRule(packageName: 'com.ig', permanent: true)]),
+    base(manual: [const ManualRule(packageName: 'com.ig', permanent: true)]),
     'com.ig',
   );
   check('app block implies net block', d.internetBlocked, true);
@@ -187,7 +187,7 @@ void main() {
   // activeManualRules
   final active = activeManualRules(
     [
-      ManualRule(packageName: 'a', permanent: true),
+      const ManualRule(packageName: 'a', permanent: true),
       ManualRule(
         packageName: 'b',
         permanent: false,

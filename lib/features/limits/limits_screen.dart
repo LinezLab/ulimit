@@ -42,7 +42,7 @@ class LimitsScreen extends ConsumerWidget {
         const SizedBox(height: 10),
         appLimits.when(
           data: (limits) => limits.isEmpty
-              ?  _EmptyHint(text: 'No app limits yet.\nPick an app and set a daily allowance.')
+              ?  const _EmptyHint(text: 'No app limits yet.\nPick an app and set a daily allowance.')
               : Column(
                   children: [
                     for (final limit in limits) ...[
@@ -74,7 +74,7 @@ class LimitsScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (data.isEmpty)
-                   _EmptyHint(
+                   const _EmptyHint(
                       text: 'No groups yet.\nGroup apps that share one combined allowance —\n'
                           'a per-app limit is easy to circumvent, a pool is not.')
                 else ...[
@@ -351,7 +351,7 @@ class _AppLimitRow extends ConsumerWidget {
 }
 
 class LimitEditorSheet extends StatefulWidget {
-  const LimitEditorSheet({
+  const LimitEditorSheet({super.key, 
     required this.appName,
     required this.initialSeconds,
     required this.scrollController,
@@ -506,7 +506,7 @@ class _GroupCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 AppIcon(AppIconName.lock, size: 11, color: AppColors.inkDim),
-                SizedBox(width: 4),
+                const SizedBox(width: 4),
                 Text('Protected', style: TextStyle(fontSize: 10, color: AppColors.inkDim)),
               ],
             ),

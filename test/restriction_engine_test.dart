@@ -74,7 +74,7 @@ void main() {
     test('permanent restriction blocks indefinitely (until == null)', () {
       final d = resolvePackage(
         base(
-          manual: [ManualRule(packageName: 'com.instagram.android', permanent: true)],
+          manual: [const ManualRule(packageName: 'com.instagram.android', permanent: true)],
         ),
         'com.instagram.android',
       );
@@ -99,7 +99,7 @@ void main() {
     });
 
     test('group limit blocks every member once the shared pool is spent', () {
-      final group = GroupRule(
+      const group = GroupRule(
         limitSeconds: 3600,
         packages: ['com.ig', 'com.rd', 'com.fb'],
       );
@@ -117,7 +117,7 @@ void main() {
     });
 
     test('group under limit does not block', () {
-      final group = GroupRule(limitSeconds: 3600, packages: ['com.ig', 'com.rd']);
+      const group = GroupRule(limitSeconds: 3600, packages: ['com.ig', 'com.rd']);
       final d = resolvePackage(
         base(usage: {'com.ig': 600, 'com.rd': 600}, groups: [group]),
         'com.ig',
@@ -128,7 +128,7 @@ void main() {
     test('feed-native doomscroll budget of 0 blocks the app outright', () {
       final d = resolvePackage(
         base(
-          doomscroll: DoomscrollState(openLimits: {'com.reddit.frontpage': 0}),
+          doomscroll: const DoomscrollState(openLimits: {'com.reddit.frontpage': 0}),
           doomOpens: {'com.reddit.frontpage': 0},
         ),
         'com.reddit.frontpage',
@@ -141,7 +141,7 @@ void main() {
 
     test('feed-native doomscroll budget of 0 blocks even with zero opens', () {
       final d = resolvePackage(
-        base(doomscroll: DoomscrollState(openLimits: {'com.reddit.frontpage': 0})),
+        base(doomscroll: const DoomscrollState(openLimits: {'com.reddit.frontpage': 0})),
         'com.reddit.frontpage',
       );
       expect(d.appBlocked, isTrue);
@@ -151,7 +151,7 @@ void main() {
     test('feed-native doomscroll blocks after the opens budget is spent', () {
       final d = resolvePackage(
         base(
-          doomscroll: DoomscrollState(openLimits: {'com.reddit.frontpage': 5}),
+          doomscroll: const DoomscrollState(openLimits: {'com.reddit.frontpage': 5}),
           doomOpens: {'com.reddit.frontpage': 5},
         ),
         'com.reddit.frontpage',
@@ -163,7 +163,7 @@ void main() {
     test('feed-native doomscroll under budget stays allowed', () {
       final d = resolvePackage(
         base(
-          doomscroll: DoomscrollState(openLimits: {'com.reddit.frontpage': 5}),
+          doomscroll: const DoomscrollState(openLimits: {'com.reddit.frontpage': 5}),
           doomOpens: {'com.reddit.frontpage': 4},
         ),
         'com.reddit.frontpage',
@@ -174,7 +174,7 @@ void main() {
     test('doomscroll rules do not touch unmanaged packages', () {
       final d = resolvePackage(
         base(
-          doomscroll: DoomscrollState(openLimits: {'com.reddit.frontpage': 0}),
+          doomscroll: const DoomscrollState(openLimits: {'com.reddit.frontpage': 0}),
           doomOpens: {'com.other': 99},
         ),
         'com.other',
@@ -184,7 +184,7 @@ void main() {
 
     test('doomscroll block implies internet block (no web-version loophole)', () {
       final d = resolvePackage(
-        base(doomscroll: DoomscrollState(openLimits: {'com.reddit.frontpage': 0})),
+        base(doomscroll: const DoomscrollState(openLimits: {'com.reddit.frontpage': 0})),
         'com.reddit.frontpage',
       );
       expect(d.internetBlocked, isTrue);
@@ -210,7 +210,7 @@ void main() {
     test('bedtime blocks selected apps during an overnight window', () {
       // Window 23:00 → 06:30; now = 2026-08-25 23:30.
       final now = DateTime(2026, 8, 25, 23, 30);
-      final bedtime = BedtimeState(
+      const bedtime = BedtimeState(
         startMinutes: 23 * 60,
         endMinutes: 6 * 60 + 30,
         selectedApps: ['com.ig'],
@@ -224,7 +224,7 @@ void main() {
 
     test('bedtime after midnight resolves to the same morning end', () {
       final now = DateTime(2026, 8, 26, 1, 0);
-      final bedtime = BedtimeState(
+      const bedtime = BedtimeState(
         startMinutes: 23 * 60,
         endMinutes: 6 * 60 + 30,
         selectedApps: ['com.ig'],
@@ -236,7 +236,7 @@ void main() {
 
     test('bedtime outside the window does not block', () {
       final now = DateTime(2026, 8, 25, 14, 0);
-      final bedtime = BedtimeState(
+      const bedtime = BedtimeState(
         startMinutes: 23 * 60,
         endMinutes: 6 * 60 + 30,
         selectedApps: ['com.ig'],
@@ -270,7 +270,7 @@ void main() {
     test('app block implies internet block (no web-version loophole)', () {
       final d = resolvePackage(
         base(
-          manual: [ManualRule(packageName: 'com.ig', permanent: true)],
+          manual: [const ManualRule(packageName: 'com.ig', permanent: true)],
         ),
         'com.ig',
       );
@@ -319,7 +319,7 @@ void main() {
   group('activeManualRules', () {
     test('filters expired, keeps permanent', () {
       final rules = [
-        ManualRule(packageName: 'a', permanent: true),
+        const ManualRule(packageName: 'a', permanent: true),
         ManualRule(
           packageName: 'b',
           permanent: false,

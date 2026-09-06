@@ -53,7 +53,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
           physics: springScrollPhysics,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
           children: [
-            PremiumHeader(
+            const PremiumHeader(
               title: 'Notifications',
               subtitle: 'Held during focus · contents stay on-device',
             ),
@@ -86,7 +86,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
             ),
             const SizedBox(height: 8),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
                 'Focus sessions and Bedtime can each override this — '
                 'notifications held there are restored automatically.',
@@ -253,7 +253,7 @@ class _ToggleRow extends StatelessWidget {
               value: value,
               onChanged: onChanged,
               activeTrackColor: AppColors.ink,
-              activeColor: AppColors.bg,
+              activeThumbColor: AppColors.bg,
             ),
           ],
         ),

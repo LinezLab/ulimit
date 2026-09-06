@@ -38,6 +38,7 @@ void main() {
         day: day,
         foregroundSeconds: 5000,
         openCount: 0,
+        reelCount: 0,
         osForegroundSeconds: 3600,
       );
       expect(osOnly.effectiveSeconds, 3600);
@@ -48,6 +49,7 @@ void main() {
         day: day,
         foregroundSeconds: 42,
         openCount: 0,
+        reelCount: 0,
         osForegroundSeconds: 0,
       );
       expect(trackerOnly.effectiveSeconds, 42);

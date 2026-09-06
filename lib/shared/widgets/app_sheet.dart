@@ -53,7 +53,7 @@ Future<T?> showAppSheet<T>({
     backgroundColor: Colors.transparent,
     elevation: 0,
     isDismissible: isDismissible,
-    barrierColor: Colors.black.withOpacity(0.55),
+    barrierColor: Colors.black.withValues(alpha: 0.55),
     builder: (sheetContext) {
       // Cap the popup at [initialSize] of the screen. The sheet is
       // otherwise sized by its content, so a popup with one button
@@ -233,7 +233,7 @@ class _SheetChromeState extends State<_SheetChrome> {
       width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+        borderRadius: const BorderRadius.vertical(top: const Radius.circular(AppRadius.xl)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -162,7 +162,17 @@ class UlimitAccessibilityService : AccessibilityService(), BlockEngine.Ejector {
                     doomScrollPkg = eventPkg
                     doomScrollLastAt = now
 
-                    if (newSession) {
+                    // TIER-2 apps count REELS via comparator progression
+                    // (the content-change path) — a scroll session must
+                    // NOT also count an open here, or every fling burst
+                    // would double-book the budget. Session starts for
+                    // these apps are recorded once by the surface
+                    // evaluator below.
+                    val comparatorApp =
+                        FeedSurfaceConfig.forPackage(eventPkg)?.mode ==
+                            FeedSurfaceConfig.Mode.COMPARATOR
+
+                    if (newSession && !comparatorApp) {
                         DiagnosticsMarkers.scrollSessions++
                         DiagnosticsMarkers.lastScrollSessionAt = now
                         // Every scroll session is one live feed open —
@@ -299,6 +309,9 @@ class UlimitAccessibilityService : AccessibilityService(), BlockEngine.Ejector {
      *  press from outside a feed would otherwise be misattributed. */
     private var feedSurfacePackage: String? = null
 
+    /** TIER 2 state: per-platform comparator fingerprints + seen-LRUs. */
+    private val reelProgression = ReelProgressionTracker()
+
     /** Open scroll session: when the user's last in-feed scroll was
      *  recent, they are considered INSIDE the feed. Scrolling IS the
      *  feed — no UI-tree markers needed (they proved unreliable on
@@ -416,6 +429,24 @@ class UlimitAccessibilityService : AccessibilityService(), BlockEngine.Ejector {
         pressBack()
     }
 
+    /**
+     * TIERED feed-surface evaluation — every method, best signal wins:
+     *
+     *  TIER 1  view-ID anchor + geometry gates (FeedSurfaceScanner):
+     *          locale-free, redesign-resistant, O(viewer subtree).
+     *  TIER 2  comparator progression (ReelProgressionTracker): counts
+     *          REELS WATCHED — fingerprint changes, not events.
+     *  TIER 3  scroll sessions (the TYPE_VIEW_SCROLLED handler above):
+     *          already counted for non-comparator apps; here only used
+     *          to keep the session warm.
+     *  TIER 4  text markers (feedSurfacePresent): last-resort surface
+     *          confirmation for detectors without usable IDs.
+     *
+     * UNKNOWN tier-1 results FREEZE the state machine (never guess),
+     * and the budget/enforcement gate stays decoupled from detection
+     * (feedBlockedNow), so a blocked feed ejects even if every
+     * detector misses.
+     */
     private fun scanFeedSurface(packageName: String?) {
         if (packageName == null) return
         if (!DoomscrollApps.isSectionLevelPackage(packageName)) return
@@ -428,11 +459,13 @@ class UlimitAccessibilityService : AccessibilityService(), BlockEngine.Ejector {
         // refreshes scrollSessionLastAt on every in-feed scroll, so a
         // still-warm session means "the user is inside this feed".
         // Content-change events (watching without scrolling) keep the
-        // session alive via the marker hit or the unexpired timer.
+        // session alive via the tier-1/4 hits or the unexpired timer.
         val sessionWarm = scrollSessionPkg == packageName &&
             now - scrollSessionLastAt <= SCROLL_SESSION_TIMEOUT_MS
 
-        // Debounce for the UI-tree scan (cheap supplement to scrolls).
+        // Debounce for the node-tree scan (all tree work is bounded —
+        // 40ms / 800 nodes — but events fire per frame while video
+        // plays, so cap at one scan per 1.5s per package).
         val scanDebounced = packageName == lastFeedScanPackage &&
             now - lastFeedScanAt < 1500
         if (!scanDebounced) {
@@ -443,11 +476,42 @@ class UlimitAccessibilityService : AccessibilityService(), BlockEngine.Ejector {
             DiagnosticsMarkers.lastFeedScanPkg = packageName
         }
 
-        // In-feed = a recent scroll OR the marker tree confirming the
-        // feed surface (markers can also confirm an entry the scrolls
-        // missed — watching without touching).
+        // TIER 1+2: run the per-platform detector (if one exists).
+        var tier1 = FeedSurfaceScanner.Result.Unknown
+        var tier2Progression = false
+        val detector = FeedSurfaceConfig.forPackage(packageName)
+        if (detector != null && !scanDebounced) {
+            val root = rootInActiveWindow
+            if (root != null) {
+                val screen = resources.displayMetrics
+                val scanner = FeedSurfaceScanner(screen.widthPixels, screen.heightPixels)
+                tier1 = scanner.scan(detector, root)
+                if (tier1 is FeedSurfaceScanner.Result.InFeed) {
+                    DiagnosticsMarkers.feedSurfaceHits++
+                    DiagnosticsMarkers.lastFeedSurfaceHitAt = now
+                    val comparator = tier1.comparator
+                    if (comparator.isNotBlank() &&
+                        reelProgression.isProgression(packageName, comparator)
+                    ) {
+                        tier2Progression = true
+                        DiagnosticsMarkers.reelProgressions++
+                        DiagnosticsMarkers.lastReelProgressionAt = now
+                    }
+                } else if (tier1 == FeedSurfaceScanner.Result.NotInFeed) {
+                    // Decisive exit: re-seed so the next entry's first
+                    // paint is never counted as a watched reel.
+                    reelProgression.reset(packageName)
+                }
+                // Unknown → freeze (no state writes).
+            }
+        }
+
+        // TIER 4: text markers — only consulted when tier 1 has no
+        // detector for this app or could not decide.
         val markers = DoomscrollApps.feedMarkersFor(packageName)
-        val markerHit = if (markers.isEmpty()) false else {
+        val markerHit = if (markers.isEmpty() || tier1 is FeedSurfaceScanner.Result.InFeed) {
+            false
+        } else {
             val requireSelected = DoomscrollApps.markersRequireSelectedFor(packageName)
             feedSurfacePresent(markers, requireSelected).also {
                 if (it) {
@@ -456,23 +520,54 @@ class UlimitAccessibilityService : AccessibilityService(), BlockEngine.Ejector {
                 }
             }
         }
-        val inFeed = sessionWarm || markerHit
+
+        val inFeed = sessionWarm ||
+            tier1 is FeedSurfaceScanner.Result.InFeed ||
+            markerHit
         feedSurfacePackage = if (inFeed) packageName else null
         if (!inFeed) return
 
         if (feedBlockedNow(packageName, snapshot)) {
             ejectFeedIfBlocked(packageName, now)
-        } else if (markerHit) {
-            // Marker path: a visible feed surface WITHOUT a live scroll
-            // (watching Shorts autoplay, idle LFR content) still counts
-            // as ongoing doomscrolling — but at a slow 2-minute cadence,
-            // since the user isn't actively scrolling. Scroll sessions
-            // carry the fast, live counting.
+            return
+        }
+
+        // COUNTING — one unit per tier, never double-booked:
+        //  tier 2 apps: comparator progression = 1 reel watched
+        //  tier 4 apps: surface appearance still counts at the slow
+        //               2-minute watch cadence (autoplay / idle watch)
+        if (tier2Progression) {
+            recordReelWatched(packageName, now)
+        } else if (tier1 !is FeedSurfaceScanner.Result.InFeed && markerHit) {
             val watchAge = now - (lastDoomOpenAtByPkg[packageName] ?: 0L)
             if (watchAge >= DOOM_WATCH_RECOUNT_MS) {
                 recordDoomOpen(packageName, now, viaScroll = false)
             }
         }
+    }
+
+    /**
+     * ONE REEL WATCHED — the accurate unit. Counts the native daily
+     * budget (so budgets now mean "reels per day", not sessions),
+     * emits the `__reel_counted__:` sentinel (Dart's reel_count
+     * column + live chip), and keeps the dedupe map warm so the
+     * marker path can't double-count the same moment.
+     */
+    private fun recordReelWatched(packageName: String, now: Long) {
+        PolicySnapshot.addDoomscrollOpen(this, packageName)
+        DiagnosticsMarkers.doomOpens++
+        DiagnosticsMarkers.lastDoomOpenAt = now
+        DiagnosticsMarkers.lastDoomOpenPkg = packageName
+        lastDoomOpenAtByPkg[packageName] = now
+        UsageEventBridge.emit(
+            "__reel_counted__:" + packageName,
+            now
+        )
+        FocusIndicatorService.pushDoomState(
+            this,
+            packageName,
+            PolicySnapshot.doomscrollCounts(this)[packageName] ?: 0,
+        )
     }
 
     /** True when any marker text is visible in the active window. When

@@ -28,7 +28,7 @@ void main() {
           liveScreenTimeSecondsProvider.overrideWith((ref) => Stream.value(0)),
           // The 15s evaluation tick also schedules timers; a never-
           // completing empty stream keeps the test deterministic.
-          evaluationTickProvider.overrideWith((ref) => Stream<void>.empty()),
+          evaluationTickProvider.overrideWith((ref) => const Stream<void>.empty()),
         ],
         child: const MaterialApp(
           home: HomeScreen(),

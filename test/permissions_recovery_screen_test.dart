@@ -10,8 +10,8 @@ void main() {
     // No native access here: every permission reads false — an app
     // updated by Android behaves exactly like this (grants re-claimed).
     await tester.pumpWidget(
-      ProviderScope(
-        child: const MaterialApp(
+      const ProviderScope(
+        child: MaterialApp(
           home: PermissionsRecoveryScreen(onReEnabled: _noop),
         ),
       ),

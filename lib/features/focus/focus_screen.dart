@@ -44,7 +44,7 @@ class FocusScreen extends ConsumerWidget {
 // ---------------------------------------------------------------------------
 
 class _IdleFocusView extends ConsumerStatefulWidget {
-   _IdleFocusView();
+   const _IdleFocusView();
 
   @override
   ConsumerState<_IdleFocusView> createState() => _IdleFocusViewState();
@@ -1176,7 +1176,7 @@ class _InvincibleChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           AppIcon(AppIconName.lock, size: 12, color: AppColors.inkDim),
-          SizedBox(width: 6),
+          const SizedBox(width: 6),
           Text('Invincible mode on', style: TextStyle(fontSize: 11.5, color: AppColors.inkDim)),
         ],
       ),
@@ -1236,7 +1236,7 @@ class _PolicySummary extends ConsumerWidget {
 }
 
 class _TodaysSessionsDots extends ConsumerWidget {
-   _TodaysSessionsDots();
+   const _TodaysSessionsDots();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1528,7 +1528,7 @@ class _PolicyToggle extends StatelessWidget {
               value: value,
               onChanged: onChanged,
               activeTrackColor: AppColors.ink,
-              activeColor: AppColors.bg,
+              activeThumbColor: AppColors.bg,
             ),
           ],
         ),
@@ -1609,7 +1609,7 @@ class _BlockedAppsCards extends ConsumerWidget {
       // Three cards + two gaps fit; anything beyond scrolls here.
       // (The cap includes the container's own 10px padding on both
       // sides — constraints apply to the outer box.)
-      constraints: BoxConstraints(
+      constraints: const BoxConstraints(
         maxHeight: 3 * _cardHeight + 2 * _gap + 20,
       ),
       child: SingleChildScrollView(

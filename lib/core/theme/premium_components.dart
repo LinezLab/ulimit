@@ -189,7 +189,7 @@ class CollapsibleSection extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(
+        const SizedBox(
           height: 8,
         ),
         // AnimatedSize smooths the height change; the enclosing Column

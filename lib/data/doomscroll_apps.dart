@@ -22,6 +22,7 @@ class DoomscrollPlatform {
     this.sectionLevel = false,
     this.feedMarkers = const [],
     this.markersRequireSelected = false,
+    this.countsReels = false,
   });
 
   final String packageName;
@@ -31,6 +32,12 @@ class DoomscrollPlatform {
   /// True when only the short-video SECTION is blocked (accessibility
   /// marker detection) — the app itself stays usable.
   final bool sectionLevel;
+
+  /// True when a tier-1 view-ID detector exists for this platform and
+  /// its budget counts REELS WATCHED (comparator progression) rather
+  /// than feed opens. Must mirror FeedSurfaceConfig.kt — keep both in
+  /// sync.
+  final bool countsReels;
 
   /// Visible-text markers that identify the feed surface (matched
   /// case-insensitively against node text/contentDescription).
@@ -49,6 +56,7 @@ const List<DoomscrollPlatform> kDoomscrollPlatforms = [
     'Instagram Reels',
     'Reels sessions',
     sectionLevel: true,
+    countsReels: true,
     feedMarkers: ['Reels'],
     markersRequireSelected: true,
   ),
@@ -65,6 +73,7 @@ const List<DoomscrollPlatform> kDoomscrollPlatforms = [
     'YouTube Shorts',
     'Shorts sessions',
     sectionLevel: true,
+    countsReels: true,
     feedMarkers: ['Shorts'],
     markersRequireSelected: true,
   ),
@@ -73,6 +82,7 @@ const List<DoomscrollPlatform> kDoomscrollPlatforms = [
     'TikTok',
     'TikTok sessions',
     sectionLevel: true,
+    countsReels: true,
     // "For You" only exists on the video-feed page (the tab itself is
     // called Home), so plain presence is specific enough.
     feedMarkers: ['For You'],
@@ -89,6 +99,7 @@ const List<DoomscrollPlatform> kDoomscrollPlatforms = [
     'Facebook Reels',
     'Reels sessions',
     sectionLevel: true,
+    countsReels: true,
     feedMarkers: ['Reels & short videos', 'Reels and short videos'],
   ),
   DoomscrollPlatform(
@@ -99,26 +110,11 @@ const List<DoomscrollPlatform> kDoomscrollPlatforms = [
     feedMarkers: ['Reels & short videos', 'Reels and short videos'],
   ),
   DoomscrollPlatform(
-    'com.twitter.android',
-    'X (Twitter)',
-    'For-You sessions',
-    sectionLevel: true,
-    feedMarkers: ['For you'],
-    markersRequireSelected: true,
-  ),
-  DoomscrollPlatform(
-    'com.twitter.android.lite',
-    'X Lite',
-    'For-You sessions',
-    sectionLevel: true,
-    feedMarkers: ['For you'],
-    markersRequireSelected: true,
-  ),
-  DoomscrollPlatform(
     'com.snapchat.android',
     'Snapchat Spotlight',
     'Spotlight sessions',
     sectionLevel: true,
+    countsReels: true,
     feedMarkers: ['Spotlight'],
     markersRequireSelected: true,
   ),

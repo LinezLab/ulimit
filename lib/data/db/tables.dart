@@ -80,6 +80,11 @@ class AppUsage extends Table {
   // same session, double-counting it. Readers combine both via
   // [mergedUsageSeconds]: OS wins when present, tracker fills gaps.
   IntColumn get osForegroundSeconds => integer().withDefault(const Constant(0))();
+  // Reels/shorts actually WATCHED (feed-surface content fingerprint
+  // changed once) — the accurate progression unit from the tier-2
+  // detector. [openCount] stays the session/entry count; this is the
+  // "how many reels did I scroll past" number.
+  IntColumn get reelCount => integer().withDefault(const Constant(0))();
 
   @override
   List<Set<Column>> get uniqueKeys => [

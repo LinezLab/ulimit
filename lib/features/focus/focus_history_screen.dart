@@ -240,7 +240,7 @@ class _SessionTile extends ConsumerWidget {
                     style: TextStyle(
                         fontSize: 11,
                         color: AppColors.inkDim,
-                        fontFeatures: [FontFeature.tabularFigures()])),
+                        fontFeatures: const [FontFeature.tabularFigures()])),
               ],
             ),
           ),

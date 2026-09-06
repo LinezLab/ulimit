@@ -94,6 +94,10 @@ object DiagnosticsMarkers {
     @Volatile var lastScrollSessionAt: Long = 0
     @Volatile var doomOpenViaScroll: Int = 0
     @Volatile var serviceInfoForced: Boolean = false
+
+    // Tier-2 comparator progression — the "reels watched" unit.
+    @Volatile var reelProgressions: Int = 0
+    @Volatile var lastReelProgressionAt: Long = 0
 }
 
 /// Browser-scan breadcrumbs for the no-VPN website blocking chain —

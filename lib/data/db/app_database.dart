@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.connect(super.e);
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   // Migrations are explicit (rather than "just delete and recreate")
   // because this is local user data — wiping someone's focus history on
@@ -137,6 +137,12 @@ class AppDatabase extends _$AppDatabase {
             await _addColumnIfMissing(
                 m, appUsage, appUsage.osForegroundSeconds, 'os_foreground_seconds');
           }
+          if (from < 11) {
+            // v10 → v11: reels-watched column — the tier-2 comparator
+            // progression unit (one increment per new reel/short on a
+            // feed surface), distinct from open_count (sessions).
+            await _addColumnIfMissing(m, appUsage, appUsage.reelCount, 'reel_count');
+          }
         },
         beforeOpen: (details) async {
           final m = createMigrator();
@@ -163,6 +169,7 @@ class AppDatabase extends _$AppDatabase {
           await _addColumnIfMissing(m, appUsage, appUsage.openCount, 'open_count');
           await _addColumnIfMissing(
               m, appUsage, appUsage.osForegroundSeconds, 'os_foreground_seconds');
+          await _addColumnIfMissing(m, appUsage, appUsage.reelCount, 'reel_count');
           await _addColumnIfMissing(
               m, focusSessions, focusSessions.blockDoomscroll, 'block_doomscroll');
           if (await _tableExists('doomscroll_rules') == false) {

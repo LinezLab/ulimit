@@ -101,11 +101,34 @@ final doomscrollTodayCountsProvider = StreamProvider<Map<String, int>>((ref) {
       );
 });
 
+/// Today's reels/shorts actually WATCHED per platform (tier-2
+/// comparator progression) — the honest unit for section-level apps.
+final doomscrollTodayReelsProvider = StreamProvider<Map<String, int>>((ref) {
+  final db = ref.watch(databaseProvider);
+  final today = startOfDay(DateTime.now());
+  final packages = kDoomscrollPackages;
+
+  final query = db.select(db.appUsage)
+    ..where((t) => t.day.equals(today) & t.packageName.isIn(packages));
+
+  return query.watch().map(
+        (rows) => {for (final r in rows) r.packageName: r.reelCount},
+      );
+});
+
 /// Sum of every doomscroll open today — the headline analytics number.
 final doomscrollTodayTotalProvider = Provider<int>((ref) {
   final counts = ref.watch(doomscrollTodayCountsProvider).valueOrNull;
   if (counts == null) return 0;
   return counts.values.fold(0, (a, b) => a + b);
+});
+
+/// Sum of every reel/short WATCHED today (tier-2 comparator
+/// progressions) — the headline number for section apps with detectors.
+final doomscrollTodayTotalReelsProvider = Provider<int>((ref) {
+  final reels = ref.watch(doomscrollTodayReelsProvider).valueOrNull;
+  if (reels == null) return 0;
+  return reels.values.fold(0, (a, b) => a + b);
 });
 
 /// Seconds spent in doomscroll apps today (feeds the "time in feeds"

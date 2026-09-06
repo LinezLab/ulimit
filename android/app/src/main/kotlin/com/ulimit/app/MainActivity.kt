@@ -977,6 +977,9 @@ class MainActivity : FlutterFragmentActivity() {
                 put("scrollSessions", DiagnosticsMarkers.scrollSessions)
                 put("lastScrollSessionAt", DiagnosticsMarkers.lastScrollSessionAt)
                 put("doomOpenViaScroll", DiagnosticsMarkers.doomOpenViaScroll)
+                // Tier-2 comparator progression (reels watched).
+                put("reelProgressions", DiagnosticsMarkers.reelProgressions)
+                put("lastReelProgressionAt", DiagnosticsMarkers.lastReelProgressionAt)
                 put("serviceInfoForced", DiagnosticsMarkers.serviceInfoForced)
                 put("gapDiscards", DiagnosticsMarkers.gapDiscards)
                 // --- Focus Session pill (status bar) -----------------

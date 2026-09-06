@@ -193,7 +193,7 @@ final liveScreenTimeSecondsProvider = StreamProvider<int>((ref) {
   // 1s foreground / 5s background throttling.
   bool appBackgrounded = false;
   _AppLifecycleObserver? lifecycleObserver;
-  void _armTicker() {
+  void armTicker() {
     timer?.cancel();
     final cadence = appBackgrounded
         ? const Duration(seconds: 5)
@@ -204,13 +204,13 @@ final liveScreenTimeSecondsProvider = StreamProvider<int>((ref) {
   controller = StreamController<int>(
     onListen: () {
       tick();
-      _armTicker();
+      armTicker();
       // Pause the fast tick while backgrounded — keep-alive tabs keep
       // the subscription alive even when the app is not in view.
       lifecycleObserver =
           _AppLifecycleObserver((state) {
         appBackgrounded = state != AppLifecycleState.resumed;
-        _armTicker();
+        armTicker();
       });
       WidgetsBinding.instance.addObserver(lifecycleObserver!);
     },
@@ -679,7 +679,7 @@ final restrictionGroupsProvider = StreamProvider<List<RestrictionGroupView>>((re
     '''
     SELECT rg.id AS group_id, rg.name AS name, rg.daily_limit_seconds AS daily_limit_seconds,
            rg.invincible AS invincible, rga.package_name AS package_name,
-           ${mergedUsageSecondsSql} AS pkg_seconds
+           $mergedUsageSecondsSql AS pkg_seconds
     FROM restriction_groups rg
     LEFT JOIN restriction_group_apps rga ON rga.group_id = rg.id
     LEFT JOIN app_usage usage ON usage.package_name = rga.package_name AND usage.day = ?

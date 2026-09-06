@@ -176,7 +176,7 @@ class UsageTracker {
             !isExcludedFromScreenTime(_pendingPackage!)) {
           await _addUsage(_pendingPackage!, _pendingTimestampMillis!, elapsedSeconds);
           DiagnosticsLog.record(
-              'screen-off: ${_pendingPackage} session closed (+${elapsedSeconds}s)', tag: 'usage');
+              'screen-off: $_pendingPackage session closed (+${elapsedSeconds}s)', tag: 'usage');
         }
       }
       _pendingPackage = null;
@@ -205,6 +205,22 @@ class UsageTracker {
       doomSessionTick.value = doomSessionTick.value! + 1;
       DiagnosticsLog.record(
         'scroll session counted: ${doomscrollPlatformFor(pkg)?.name ?? pkg}',
+        tag: 'feed',
+      );
+      return;
+    }
+
+    // Sentinel from the reel-progression tracker (tier 2): the content
+    // fingerprint on the feed surface changed — the user finished one
+    // reel/short and a new one is on screen. This is the accurate
+    // "reels watched" unit; feed opens above remain the session count.
+    if (event.packageName.startsWith(UlimitSentinel.reelCountedPrefix)) {
+      final pkg = event.packageName.substring(UlimitSentinel.reelCountedPrefix.length);
+      await _incrementReelCount(pkg, now);
+      doomSessionTick.value ??= 0;
+      doomSessionTick.value = doomSessionTick.value! + 1;
+      DiagnosticsLog.record(
+        'reel watched: ${doomscrollPlatformFor(pkg)?.name ?? pkg}',
         tag: 'feed',
       );
       return;
@@ -331,6 +347,20 @@ class UsageTracker {
       VALUES (?, ?, 0, 1)
       ON CONFLICT(package_name, day)
       DO UPDATE SET open_count = open_count + 1
+      ''',
+      [package, day.millisecondsSinceEpoch ~/ 1000],
+    );
+  }
+
+  /// One reel/short WATCHED — the tier-2 comparator-progression unit.
+  Future<void> _incrementReelCount(String package, int atMillis) async {
+    final day = _truncateToDay(DateTime.fromMillisecondsSinceEpoch(atMillis));
+    await _db.customStatement(
+      '''
+      INSERT INTO app_usage (package_name, day, foreground_seconds, reel_count)
+      VALUES (?, ?, 0, 1)
+      ON CONFLICT(package_name, day)
+      DO UPDATE SET reel_count = reel_count + 1
       ''',
       [package, day.millisecondsSinceEpoch ~/ 1000],
     );

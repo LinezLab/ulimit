@@ -56,7 +56,7 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 28),
         ],
 
-         PremiumSectionLabel('WEEKLY OVERVIEW'),
+         const PremiumSectionLabel('WEEKLY OVERVIEW'),
         const SizedBox(height: 10),
         _WeeklyTrendCard(
           onTap: () => context.push(Routes.screenTime),
@@ -93,7 +93,7 @@ class HomeScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 28),
 
-         PremiumSectionLabel('CONTROLS'),
+         const PremiumSectionLabel('CONTROLS'),
         const SizedBox(height: 10),
          _ControlsList(),
       ],
@@ -103,7 +103,7 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _Header extends StatelessWidget {
-   _Header();
+   const _Header();
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +137,7 @@ class _Header extends StatelessWidget {
 /// un-attributed elapsed time, ticking once per second. Only this card
 /// rebuilds on the tick — the rest of Home is untouched.
 class _ScreenTimeCard extends ConsumerWidget {
-   _ScreenTimeCard();
+   const _ScreenTimeCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -191,7 +191,7 @@ class _ScreenTimeCard extends ConsumerWidget {
 /// Live accumulated Focus time for today; tapping opens the date-wise
 /// Focus history page.
 class _FocusTimeCard extends ConsumerWidget {
-   _FocusTimeCard();
+   const _FocusTimeCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -491,7 +491,7 @@ class _MiniTrendCard extends StatelessWidget {
 }
 
 class _ControlsList extends StatelessWidget {
-   _ControlsList();
+   const _ControlsList();
 
   static const _tiles = <(String, AppIconName, String, String?)>[
     ('Focus', AppIconName.stopwatch, 'Start a session', Routes.focus),

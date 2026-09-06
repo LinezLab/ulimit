@@ -126,7 +126,7 @@ final class AppTheme {
       // rather than snap. Scrollables that opt into springScrollPhysics
       // still override this per-widget.
       scrollbarTheme: ScrollbarThemeData(
-        thickness: WidgetStatePropertyAll(3.0),
+        thickness: const WidgetStatePropertyAll(3.0),
         radius: const Radius.circular(999),
         thumbColor: WidgetStatePropertyAll(c.inkFaint.withValues(alpha: 0.4)),
       ),

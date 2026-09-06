@@ -85,7 +85,7 @@ class DiagnosticsScreen extends ConsumerWidget {
                   const SizedBox(height: 16),
                   const _ScreenTimeEngineCard(),
                   const SizedBox(height: 16),
-                  _EventLogCard(),
+                  const _EventLogCard(),
                   const SizedBox(height: 12),
                   Text(
                     'Checks are evaluated live — open this screen right after '

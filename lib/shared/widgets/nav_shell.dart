@@ -56,11 +56,11 @@ class _NavShellState extends ConsumerState<NavShell>
   // stall on low-end hardware. Theme changes still propagate: they flow
   // through inherited widgets (Theme.of), not through instance identity.
   late final List<Widget> _screens = [
-    HomeScreen(),
-    FocusScreen(),
-    LimitsScreen(),
-    BedtimeScreen(),
-    SettingsScreen(),
+    const HomeScreen(),
+    const FocusScreen(),
+    const LimitsScreen(),
+    const BedtimeScreen(),
+    const SettingsScreen(),
   ];
 
   Widget _screen(int index) => _screens[index];

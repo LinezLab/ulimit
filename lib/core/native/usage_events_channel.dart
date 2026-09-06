@@ -55,4 +55,10 @@ class UlimitSentinel {
   /// doomscroll app. Full package name format:
   /// `__doom_open__:<package>` — one event = one "feed open".
   static const doomOpenPrefix = '__doom_open__:';
+
+  /// Emitted by the native reel-progression tracker whenever the
+  /// content fingerprint on a feed surface CHANGES — i.e. the user
+  /// finished one reel/short and a new one is on screen. Format:
+  /// `__reel_counted__:<package>` — one event = one reel watched.
+  static const reelCountedPrefix = '__reel_counted__:';
 }

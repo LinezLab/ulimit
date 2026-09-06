@@ -85,8 +85,8 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> with WidgetsBin
 
           deviceAdminActive.when(
             data: (active) => _StatusCard(active: active),
-            loading: () =>  _StatusCard(active: false, loading: true),
-            error: (_, __) =>  _StatusCard(active: false),
+            loading: () =>  const _StatusCard(active: false, loading: true),
+            error: (_, __) =>  const _StatusCard(active: false),
           ),
           const SizedBox(height: 16),
 
@@ -102,8 +102,8 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> with WidgetsBin
               children: [
                 deviceAdminActive.when(
                   data: (active) => _DeviceAdminRow(active: active),
-                  loading: () =>  _DeviceAdminRow(active: false, loading: true),
-                  error: (_, __) =>  _DeviceAdminRow(active: false),
+                  loading: () =>  const _DeviceAdminRow(active: false, loading: true),
+                  error: (_, __) =>  const _DeviceAdminRow(active: false),
                 ),
                 Divider(height: 1, color: AppColors.stroke),
                 _ToggleRow(
@@ -119,7 +119,7 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> with WidgetsBin
           ),
           const SizedBox(height: 12),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
               'Invincible Mode is not about making the phone impossible to '
               'use. It exists to put a moment of friction between an impulse '
@@ -270,7 +270,7 @@ class _ToggleRow extends StatelessWidget {
             value: value,
             onChanged: onChanged,
             activeTrackColor: AppColors.ink,
-            activeColor: AppColors.bg,
+            activeThumbColor: AppColors.bg,
           ),
         ],
       ),

@@ -248,7 +248,7 @@ class _HoldToEditChipState extends State<HoldToEditChip> {
     // Progress advances by the timer's step over the hold duration.
     // The anchor flips after 350ms so a quick tap can never open the
     // editor; only a genuine continuous hold does.
-    final tick = const Duration(milliseconds: 50);
+    const tick = Duration(milliseconds: 50);
     final stepPerTick = tick.inMilliseconds / widget.holdDuration.inMilliseconds;
     Future.delayed(const Duration(milliseconds: 350), () {
       if (mounted && _pressed && _holdTimer != null) {

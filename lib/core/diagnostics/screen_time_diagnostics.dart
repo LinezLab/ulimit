@@ -320,7 +320,7 @@ class ScreenTimeDiagnostics {
     final doomRows = <DoomscrollRow>[];
     final doomNotes = <String>[];
 
-    int? _nativeInt(String key) => (native[key] as num?)?.toInt();
+    int? nativeInt(String key) => (native[key] as num?)?.toInt();
     final doomFeeds = <String, int>{
       if (native['doomFeeds'] != null)
         for (final e in (native['doomFeeds'] as Map).entries)
@@ -361,15 +361,15 @@ class ScreenTimeDiagnostics {
               'apply: feeds eject once their daily open budget is used)',
     ));
 
-    final scrollSeen = _nativeInt('scrollEventsSeen') ?? 0;
-    final sectionScrollSeen = _nativeInt('sectionScrollEventsSeen') ?? 0;
+    final scrollSeen = nativeInt('scrollEventsSeen') ?? 0;
+    final sectionScrollSeen = nativeInt('sectionScrollEventsSeen') ?? 0;
     doomChecks.add(EngineCheck(
       label: 'Scroll events reaching the service',
       pass: nativeConnected ? (sectionScrollSeen > 0) : null,
       detail: sectionScrollSeen > 0
           ? '$sectionScrollSeen inside managed feeds '
               '(of $scrollSeen total; last in-feed scroll '
-              '${_agoMs(_nativeInt("lastSectionScrollAt") ?? 0)} '
+              '${_agoMs(nativeInt("lastSectionScrollAt") ?? 0)} '
               'in ${_nativeStr(native, "lastSectionScrollPkg")})'
           : scrollSeen > 0
               ? '$scrollSeen total but NONE inside a managed feed app — '
@@ -381,8 +381,8 @@ class ScreenTimeDiagnostics {
                   '"scroll-event subscription forced" check below)',
     ));
 
-    final feedScans = _nativeInt('feedScans') ?? 0;
-    final surfaceHits = _nativeInt('feedSurfaceHits') ?? 0;
+    final feedScans = nativeInt('feedScans') ?? 0;
+    final surfaceHits = nativeInt('feedSurfaceHits') ?? 0;
     doomChecks.add(EngineCheck(
       label: 'Feed surface detection',
       pass: surfaceHits > 0 || sectionScrollSeen > 0,
@@ -396,13 +396,13 @@ class ScreenTimeDiagnostics {
               : 'No scans yet — open a section app (Reels/Shorts feed) once',
     ));
 
-    final ejects = _nativeInt('feedEjects') ?? 0;
-    final doomOpens = _nativeInt('doomOpens') ?? 0;
+    final ejects = nativeInt('feedEjects') ?? 0;
+    final doomOpens = nativeInt('doomOpens') ?? 0;
     doomChecks.add(EngineCheck(
       label: 'Enforcement (ejects / opens counted)',
       pass: ejects > 0 || doomOpens > 0,
       detail: '$ejects eject(s), $doomOpens live open(s) since launch'
-          ' · via scroll ${_nativeInt("doomOpenViaScroll") ?? 0}',
+          ' · via scroll ${nativeInt("doomOpenViaScroll") ?? 0}',
     ));
 
     // Event subscription override — the fix for OEMs that keep serving
@@ -417,13 +417,13 @@ class ScreenTimeDiagnostics {
               'scroll events; disable/re-enable Ulimit in Accessibility '
               'settings to retry',
     ));
-    final scrollSessions = _nativeInt('scrollSessions') ?? 0;
+    final scrollSessions = nativeInt('scrollSessions') ?? 0;
     doomChecks.add(EngineCheck(
       label: 'Scroll sessions grouped (600ms)',
       pass: scrollSessions > 0,
       detail: scrollSessions > 0
           ? '$scrollSessions session(s) detected — last '
-              '${_agoMs(_nativeInt("lastScrollSessionAt") ?? 0)}'
+              '${_agoMs(nativeInt("lastScrollSessionAt") ?? 0)}'
           : 'None yet — scroll inside TikTok/Instagram once (fling, '
               'pause ~1s, fling again = two sessions)',
     ));
@@ -475,17 +475,17 @@ class ScreenTimeDiagnostics {
             '(DB counts via Dart engine; native counts independently)');
       }
     }
-    doomNotes.add('last feed scan: ${_agoMs(_nativeInt("lastFeedScanAt") ?? 0)} '
+    doomNotes.add('last feed scan: ${_agoMs(nativeInt("lastFeedScanAt") ?? 0)} '
         '(${_nativeStr(native, "lastFeedScanPkg")})');
-    doomNotes.add('last marker hit: ${_agoMs(_nativeInt("lastFeedSurfaceHitAt") ?? 0)}');
-    doomNotes.add('last eject: ${_agoMs(_nativeInt("lastFeedEjectAt") ?? 0)} '
+    doomNotes.add('last marker hit: ${_agoMs(nativeInt("lastFeedSurfaceHitAt") ?? 0)}');
+    doomNotes.add('last eject: ${_agoMs(nativeInt("lastFeedEjectAt") ?? 0)} '
         '(${_nativeStr(native, "lastFeedEjectPkg")})');
-    doomNotes.add('gap discards (attribution): ${_nativeInt("gapDiscards") ?? 0}');
+    doomNotes.add('gap discards (attribution): ${nativeInt("gapDiscards") ?? 0}');
 
     // 7b. Website blocking (no-VPN chain) ----------------------------------
     final webChecks = <EngineCheck>[];
     final webNotes = <String>[];
-    final domainsCount = _nativeInt('domainsCount') ?? 0;
+    final domainsCount = nativeInt('domainsCount') ?? 0;
     webChecks.add(EngineCheck(
       label: 'Blocked-domains file on device',
       pass: domainsCount > 0,
@@ -505,24 +505,24 @@ class ScreenTimeDiagnostics {
               'path (blocks by matching domains in visible page text)',
     ));
 
-    final websiteScans = _nativeInt('websiteScans') ?? 0;
+    final websiteScans = nativeInt('websiteScans') ?? 0;
     webChecks.add(EngineCheck(
       label: 'Browser text scan running',
       pass: websiteScans > 0,
       detail: websiteScans > 0
-          ? '$websiteScans scan(s), last ${_agoMs(_nativeInt("lastWebsiteScanAt") ?? 0)} '
+          ? '$websiteScans scan(s), last ${_agoMs(nativeInt("lastWebsiteScanAt") ?? 0)} '
               'in ${_nativeStr(native, "lastWebsiteScanPkg")}'
           : 'No scans yet — open any browser page once, then re-open '
               'diagnostics (scans fire on page content changes)',
     ));
 
-    final websiteBlocks = _nativeInt('websiteBlocks') ?? 0;
+    final websiteBlocks = nativeInt('websiteBlocks') ?? 0;
     webChecks.add(EngineCheck(
       label: 'Website blocks fired',
       pass: true,
       detail: '$websiteBlocks since launch'
           '${websiteBlocks > 0 ? ' · last: ${_nativeStr(native, "lastWebsiteBlockDomain")} '
-              '${_agoMs(_nativeInt("lastWebsiteBlockAt") ?? 0)}' : ''}',
+              '${_agoMs(nativeInt("lastWebsiteBlockAt") ?? 0)}' : ''}',
     ));
 
     final browserPkgs = [
@@ -538,7 +538,7 @@ class ScreenTimeDiagnostics {
           : 'No browser packages pushed — snapshot needs a re-push',
     ));
 
-    final internetBlocksCount = _nativeInt('internetBlocksCount') ?? 0;
+    final internetBlocksCount = nativeInt('internetBlocksCount') ?? 0;
     webChecks.add(EngineCheck(
       label: 'Internet app-blocks (native)',
       pass: true,
@@ -547,11 +547,11 @@ class ScreenTimeDiagnostics {
               ' · VPN running: ${vpnRunning ? 'yes' : 'no'}',
     ));
 
-    webNotes.add('domains file: ${_nativeInt('domainsFileExists') == 1 ? 'present' : 'missing'} '
+    webNotes.add('domains file: ${nativeInt('domainsFileExists') == 1 ? 'present' : 'missing'} '
         '($domainsCount entries)');
-    webNotes.add('last browser scan: ${_agoMs(_nativeInt("lastWebsiteScanAt") ?? 0)} '
+    webNotes.add('last browser scan: ${_agoMs(nativeInt("lastWebsiteScanAt") ?? 0)} '
         '(${_nativeStr(native, "lastWebsiteScanPkg")})');
-    webNotes.add('last website block: ${_agoMs(_nativeInt("lastWebsiteBlockAt") ?? 0)} '
+    webNotes.add('last website block: ${_agoMs(nativeInt("lastWebsiteBlockAt") ?? 0)} '
         '(${_nativeStr(native, "lastWebsiteBlockDomain")})');
 
     // 8. Device info -------------------------------------------------------

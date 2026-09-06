@@ -35,7 +35,7 @@ class RestrictionsScreen extends ConsumerWidget {
           physics: springScrollPhysics,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
           children: [
-            PremiumHeader(
+            const PremiumHeader(
               title: 'App Blocking',
               subtitle: 'Temporary & persistent blocks',
             ),
@@ -187,7 +187,7 @@ class RestrictionsScreen extends ConsumerWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-   _EmptyState();
+   const _EmptyState();
 
   @override
   Widget build(BuildContext context) {
@@ -202,11 +202,11 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         children: [
           AppIcon(AppIconName.block, size: 20, color: AppColors.inkFaint),
-          SizedBox(height: 10),
+          const SizedBox(height: 10),
           Text('No active restrictions',
               style: TextStyle(
                   fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.ink)),
-          SizedBox(height: 4),
+          const SizedBox(height: 4),
           Text(
             'Applications you restrict will appear here.\n'
             'Blocks end automatically at their expiry time.',

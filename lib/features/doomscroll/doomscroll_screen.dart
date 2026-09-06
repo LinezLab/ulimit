@@ -270,8 +270,16 @@ class _TodayCardState extends ConsumerState<_TodayCard> {
             ],
           ),
           const SizedBox(height: 4),
-          Text(formatDurationShort(Duration(seconds: widget.seconds)) + ' spent in feeds',
+          Text('${formatDurationShort(Duration(seconds: widget.seconds))} spent in feeds',
               style: TextStyle(fontSize: 11, color: AppColors.inkFaint)),
+          const SizedBox(height: 2),
+          Consumer(builder: (context, ref, _) {
+            final totalReels = ref.watch(doomscrollTodayTotalReelsProvider);
+            return Text(
+              '$totalReels reels & shorts watched — counted per video, not per session',
+              style: TextStyle(fontSize: 11, color: AppColors.inkFaint),
+            );
+          }),
         ],
       ),
     );
@@ -291,9 +299,9 @@ class _WeeklyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final days = weekly;
     if (days == null) {
-      return PremiumCard(
-        padding: const EdgeInsets.all(16),
-        child: const SizedBox(
+      return const PremiumCard(
+        padding: EdgeInsets.all(16),
+        child: SizedBox(
           height: 120,
           child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
         ),
@@ -391,6 +399,7 @@ class _PlatformsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final catalog = ref.watch(appsCatalogProvider).valueOrNull;
     final todayCounts = ref.watch(doomscrollTodayCountsProvider).valueOrNull ?? const {};
+    final todayReels = ref.watch(doomscrollTodayReelsProvider).valueOrNull ?? const {};
     final ruleByPackage = {for (final r in platforms) r.packageName: r};
 
     // Installed platforms first, then the rest — ordering follows the
@@ -433,6 +442,7 @@ class _PlatformsCard extends ConsumerWidget {
               rule: ruleByPackage[ordered[i].packageName],
               installed: i < installed.length,
               opensToday: todayCounts[ordered[i].packageName] ?? 0,
+              reelsToday: todayReels[ordered[i].packageName] ?? 0,
             ),
           ],
         ],
@@ -447,12 +457,14 @@ class _PlatformRow extends ConsumerWidget {
     required this.rule,
     required this.installed,
     required this.opensToday,
+    required this.reelsToday,
   });
 
   final DoomscrollPlatform platform;
   final DoomscrollRule? rule;
   final bool installed;
   final int opensToday;
+  final int reelsToday;
 
   bool get _enabled => rule?.enabled ?? false;
   int get _budget => rule?.dailyOpenLimit ?? 0;
@@ -504,21 +516,25 @@ class _PlatformRow extends ConsumerWidget {
                             ? (platform.sectionLevel
                                 ? 'Reels blocked outright — app stays usable'
                                 : 'Blocked outright')
-                            : (platform.sectionLevel
-                                ? '$_budget scrolls/day — reels eject past that'
-                                : '$_budget scrolls/day, then blocked'),
+                            : (platform.countsReels
+                                ? '$_budget reels/day — ejected past that'
+                                : '$_budget opens/day, then blocked'),
                     style: TextStyle(fontSize: 10.5, color: AppColors.inkDim),
                   ),
                 ],
               ),
             ),
-            // Today's count — the number this row's budget is judged on.
+            // Today's count — the number this row's budget is judged on
+            // (reels watched for section apps with a detector, opens
+            // otherwise).
             Text(
-              '$opensToday',
+              '${platform.countsReels ? reelsToday : opensToday}',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: opensToday > 0 ? AppColors.ink : AppColors.inkFaint,
+                color: (platform.countsReels ? reelsToday : opensToday) > 0
+                    ? AppColors.ink
+                    : AppColors.inkFaint,
               ),
             ),
             const SizedBox(width: 10),
@@ -526,7 +542,7 @@ class _PlatformRow extends ConsumerWidget {
               value: _enabled,
               onChanged: (v) => _toggle(ref, v),
               activeTrackColor: AppColors.ink,
-              activeColor: AppColors.bg,
+              activeThumbColor: AppColors.bg,
             ),
           ],
         ),
@@ -611,7 +627,7 @@ class _BudgetSheetBodyState extends State<_BudgetSheetBody> {
             value: _enabled,
             onChanged: (v) => setState(() => _enabled = v),
             activeTrackColor: AppColors.ink,
-            activeColor: AppColors.bg,
+            activeThumbColor: AppColors.bg,
             title: Text('Manage this platform',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.ink)),
             subtitle: Text(
@@ -620,13 +636,16 @@ class _BudgetSheetBodyState extends State<_BudgetSheetBody> {
                       ? (widget.platform.sectionLevel
                           ? 'Feed blocked outright — app stays usable'
                           : 'Blocked outright')
-                      : 'Blocked after $_budget scrolls/day')
+                      : (widget.platform.countsReels
+                          ? 'Blocked after $_budget reels/day'
+                          : 'Blocked after $_budget opens/day'))
                   : 'Counted, but never blocked',
               style: TextStyle(fontSize: 11, color: AppColors.inkDim),
             ),
           ),
           const SizedBox(height: 6),
-          Text('DAILY SCROLL BUDGET',
+          Text(
+            widget.platform.countsReels ? 'DAILY REELS BUDGET' : 'DAILY SCROLL BUDGET',
               style: TextStyle(
                   fontSize: AppText.overline,
                   color: AppColors.inkFaint,
@@ -663,9 +682,11 @@ class _BudgetSheetBodyState extends State<_BudgetSheetBody> {
           ),
           const SizedBox(height: 6),
           Text(
-            widget.platform.sectionLevel
-                ? 'Ulimit detects the ${widget.platform.feedLabel.toLowerCase().replaceAll('sessions', 'surface')} inside the app and backs you out of it. The rest of the app — DMs, search, profile — stays fully usable.'
-                : 'This app IS a feed: 0 blocks it outright; any other number blocks it for the rest of the day once you scroll that many times in it.',
+            widget.platform.countsReels
+                ? 'Budget counts REELS WATCHED — the view-ID detector notices each new video on the feed surface (works across languages and redesigns). The rest of the app stays fully usable.'
+                : widget.platform.sectionLevel
+                    ? 'Ulimit detects the ${widget.platform.feedLabel.toLowerCase().replaceAll('sessions', 'surface')} inside the app and backs you out of it. The rest of the app — DMs, search, profile — stays fully usable.'
+                    : 'This app IS a feed: 0 blocks it outright; any other number blocks it for the rest of the day once you scroll that many times in it.',
             style: TextStyle(fontSize: 10.5, height: 1.5, color: AppColors.inkFaint),
           ),
           const SizedBox(height: 16),

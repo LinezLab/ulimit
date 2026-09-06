@@ -106,7 +106,7 @@ class _Body extends ConsumerWidget {
                 value: enabled,
                 onChanged: (v) => _setEnabled(context, v),
                 activeTrackColor: AppColors.ink,
-                activeColor: AppColors.bg,
+                activeThumbColor: AppColors.bg,
               ),
               Divider(height: 1, color: AppColors.stroke),
               _ToggleRow(
@@ -375,7 +375,7 @@ class _ToggleRow extends StatelessWidget {
               value: value,
               onChanged: onChanged,
               activeTrackColor: AppColors.ink,
-              activeColor: AppColors.bg,
+              activeThumbColor: AppColors.bg,
             ),
           ],
         ),
