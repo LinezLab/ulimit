@@ -477,7 +477,7 @@ class UlimitAccessibilityService : AccessibilityService(), BlockEngine.Ejector {
         }
 
         // TIER 1+2: run the per-platform detector (if one exists).
-        var tier1 = FeedSurfaceScanner.Result.Unknown
+        var tier1: FeedSurfaceScanner.Result = FeedSurfaceScanner.Result.Unknown
         var tier2Progression = false
         val detector = FeedSurfaceConfig.forPackage(packageName)
         if (detector != null && !scanDebounced) {

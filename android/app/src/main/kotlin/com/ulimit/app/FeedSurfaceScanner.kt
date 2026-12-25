@@ -132,15 +132,24 @@ class FeedSurfaceScanner(
     /** TikTok's comment sheet: an editable text field anchored in the
      *  bottom 40% of the screen means comments are open, not the feed. */
     private fun bottomEditTextVisible(root: AccessibilityNodeInfo): Boolean {
+        // AccessibilityNodeInfo has no class-name index, so walk the tree
+        // ourselves with the same node/time budget as the other scans.
         return try {
-            val edits = root.findAccessibilityNodeInfosByClassName(
-                "android.widget.EditText"
-            )
-            edits.any { edit ->
-                val rect = Rect()
-                edit.getBoundsInScreen(rect)
-                rect.top > screenHeight * 0.6f
+            val stack = ArrayDeque<AccessibilityNodeInfo>()
+            stack.addLast(root)
+            while (stack.isNotEmpty()) {
+                if (++nodes > MAX_NODES || System.nanoTime() > deadlineNs) return false
+                val node = stack.removeFirst()
+                if (node.className?.toString() == "android.widget.EditText") {
+                    val rect = Rect()
+                    node.getBoundsInScreen(rect)
+                    if (rect.top > screenHeight * 0.6f) return true
+                }
+                for (i in 0 until node.childCount) {
+                    node.getChild(i)?.let { stack.addLast(it) }
+                }
             }
+            false
         } catch (_: Exception) {
             false
         }
