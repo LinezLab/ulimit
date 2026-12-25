@@ -145,24 +145,25 @@ final themeModeProvider = StreamProvider<String>((ref) {
 /// hold the subscription; a 1s tick there is pure drain), and the timer
 /// is cancelled entirely when nothing is listening.
 final liveScreenTimeSecondsProvider = StreamProvider<int>((ref) {
-  final db = ref.watch(databaseProvider);
   late final StreamController<int> controller;
   Timer? timer;
 
-  Future<int> compute() async {
-    final today = startOfDay(DateTime.now());
-    final rows = await (db.select(db.appUsage)..where((t) => t.day.equals(today))).get();
-
+  // Data source: the in-memory usage cache (usage_cache.dart) — the
+  // old ticker re-read all of today's rows from SQLite EVERY SECOND;
+  // now each tick is a synchronous fold over cached rows. The cache
+  // stream itself is watched below, so DB changes still arrive
+  // instantly while the 1s tick only adds the live "pending session"
+  // part.
+  int compute(int todaySeconds, List<AppUsageData> rows) {
     final foreground = UsageTracker.liveForeground.value;
     // Screen time counts opened apps only — launcher/system-UI/Ulimit
     // rows never enter the total (see screen_time_filter).
-    var base = 0;
     AppUsageData? fgRow;
     for (final r in rows) {
       if (isExcludedFromScreenTime(r.packageName)) continue;
       if (foreground != null && r.packageName == foreground.package) fgRow = r;
-      base += r.effectiveSeconds;
     }
+    var base = todaySeconds;
     if (foreground == null || isExcludedFromScreenTime(foreground.package)) return base;
 
     // Pending is hard-capped at 15 minutes: it bridges only the OS's
@@ -181,13 +182,12 @@ final liveScreenTimeSecondsProvider = StreamProvider<int>((ref) {
     return base + pending - committedDuringSession;
   }
 
-  Future<void> tick() async {
+  void tick() {
     if (controller.isClosed) return;
-    try {
-      controller.add(await compute());
-    } catch (_) {
-      // DB read raced a dispose — the next tick retries.
-    }
+    final today = ref.read(todayKeyProvider);
+    final rows = ref.read(todayRowsForTickerProvider);
+    final totals = ref.read(dayTotalsCacheProvider).valueOrNull;
+    controller.add(compute(totals?[today] ?? 0, rows));
   }
 
   // 1s foreground / 5s background throttling.
@@ -332,36 +332,29 @@ Future<void> setDailyBudget(AppDatabase db, int minutes) async {
 /// rows change, so the ring on Home updates in real time without
 /// polling. Ulimit's own foreground is excluded (like Digital
 /// Wellbeing): time spent configuring the app is not "screen time".
+/// Total screen time TODAY — derived from the in-memory usage cache
+/// (see usage_cache.dart). Reads are synchronous map lookups; the
+/// stream re-emits only when today's rows actually change.
 final todayScreenTimeProvider = StreamProvider<Duration>((ref) {
-  final db = ref.watch(databaseProvider);
-  final startOfDay_ = startOfDay(DateTime.now());
-
-  final query = db.select(db.appUsage)..where((t) => t.day.equals(startOfDay_));
-
-  return query.watch().map(
-        (rows) => Duration(
-          seconds: rows
-              .where((r) => !isExcludedFromScreenTime(r.packageName))
-              .fold(0, (sum, r) => sum + r.effectiveSeconds),
-        ),
-      );
+  final today = ref.watch(todayKeyProvider);
+  return ref.watch(dayTotalsCacheProvider.stream).map((totals) {
+    return Duration(seconds: totals[today] ?? 0);
+  });
 });
 
 /// Today's per-package usage — the input the restriction engine and the
 /// Limits screen share, so a bar and the enforcement decision can never
 /// disagree about "used". Ulimit's own foreground is excluded (its limit
 /// is not part of the wellbeing budget).
+/// Today's per-package usage — the input the restriction engine and the
+/// Limits screen share, so a bar and the enforcement decision can never
+/// disagree about "used". Ulimit's own foreground is excluded (its limit
+/// is not part of the wellbeing budget). Derived from the usage cache.
 final todayUsageByPackageProvider = StreamProvider<Map<String, int>>((ref) {
-  final db = ref.watch(databaseProvider);
-  final today = startOfDay(DateTime.now());
-  final query = db.select(db.appUsage)..where((t) => t.day.equals(today));
-  return query.watch().map(
-        (rows) => {
-          for (final r in rows)
-            if (!isExcludedFromScreenTime(r.packageName))
-              r.packageName: r.effectiveSeconds,
-        },
-      );
+  final today = ref.watch(todayKeyProvider);
+  return ref.watch(dayPackageSecondsCacheProvider.stream).map((byPkg) {
+    return byPkg[today] ?? const <String, int>{};
+  });
 });
 
 /// Debounced mirror of [todayUsageByPackageProvider] for UI consumers.
@@ -413,146 +406,108 @@ final todayUsageByPackageDebouncedProvider =
 });
 
 /// Last 7 days of total foreground time, oldest first — feeds Home's
-/// weekly trend chart. One bucket pass instead of 7 separate day lookups.
+/// weekly trend chart. Derived from the usage cache (one in-memory
+/// slice, no query).
 final weeklyScreenTimeProvider = StreamProvider<List<Duration>>((ref) {
-  final db = ref.watch(databaseProvider);
-  final today = startOfDay(DateTime.now());
-  final start = today.subtract(const Duration(days: 6));
-
-  final query = db.select(db.appUsage)..where((t) => t.day.isBiggerOrEqualValue(start));
-
-  return query.watch().map(
-        (rows) => bucketByDay(rows.map((r) => (r.day, r.effectiveSeconds)), start),
-      );
+  final today = ref.watch(todayKeyProvider);
+  return ref.watch(dayTotalsCacheProvider.stream).map((totals) {
+    return [
+      for (var i = 6; i >= 0; i--)
+        Duration(seconds: totals[today.subtract(Duration(days: i))] ?? 0),
+    ];
+  });
 });
 
 /// Per-package usage aggregated across the last 7 days (today + 6
 /// back) — the Screen Time detail page's "Last 7 days" window. Mirrors
 /// todayUsageByPackageProvider's shape so the same row widgets consume
-/// either window.
+/// either window. Derived from the usage cache.
 final windowUsageByPackageProvider = StreamProvider<Map<String, int>>((ref) {
-  final db = ref.watch(databaseProvider);
-  final today = startOfDay(DateTime.now());
-  final start = today.subtract(const Duration(days: 6));
-
-  final query = db.select(db.appUsage)..where((t) => t.day.isBiggerOrEqualValue(start));
-
-  return query.watch().map(
-        (rows) => {
-          for (final r in rows)
-            if (!isExcludedFromScreenTime(r.packageName))
-              r.packageName: r.effectiveSeconds,
-        },
-      );
+  final today = ref.watch(todayKeyProvider);
+  return ref.watch(dayPackageSecondsCacheProvider.stream).map((byPkg) {
+    final merged = <String, int>{};
+    for (var i = 0; i < 7; i++) {
+      final day = today.subtract(Duration(days: i));
+      byPkg[day]?.forEach((pkg, seconds) {
+        merged[pkg] = (merged[pkg] ?? 0) + seconds;
+      });
+    }
+    return merged;
+  });
 });
 
 /// One app's per-day foreground seconds over the last 7 days,
 /// oldest→newest (len-7, day 0 = 6 days ago … day 6 = today). Feeds the
-/// per-app weekly usage chart.
+/// per-app weekly usage chart. Derived from the usage cache.
 final appWeeklyUsageProvider =
     StreamProvider.family<List<int>, String>((ref, packageName) {
-  final db = ref.watch(databaseProvider);
-  final today = startOfDay(DateTime.now());
-  final start = today.subtract(const Duration(days: 6));
-
-  final query = db.select(db.appUsage)
-    ..where((t) =>
-        t.day.isBiggerOrEqualValue(start) & t.packageName.equals(packageName));
-
-  return query.watch().map((rows) {
-    final byDay = <DateTime, int>{
-      for (var i = 0; i <= 6; i++)
-        startOfDay(start.add(Duration(days: i))): 0
-    };
-    for (final r in rows) {
-      final d = startOfDay(r.day.toLocal());
-      byDay[d] = (byDay[d] ?? 0) + r.effectiveSeconds;
-    }
-    return List.generate(7, (i) {
-      final day = start.add(Duration(days: i));
-      return byDay[day] ?? 0;
-    });
+  final today = ref.watch(todayKeyProvider);
+  return ref.watch(dayPackageSecondsCacheProvider.stream).map((byPkg) {
+    return [
+      for (var i = 6; i >= 0; i--)
+        byPkg[today.subtract(Duration(days: i))]?[packageName] ?? 0,
+    ];
   });
 });
 
 /// One app's total seconds across the prior week (days 13→7 ago) —
 /// the "vs last week" delta baseline for the per-app weekly card.
+/// Derived from the usage cache.
 final appPreviousWeekUsageProvider =
     StreamProvider.family<int, String>((ref, packageName) {
-  final db = ref.watch(databaseProvider);
-  final start = startOfDay(DateTime.now()).subtract(const Duration(days: 13));
-  final end = startOfDay(DateTime.now()).subtract(const Duration(days: 6));
-
-  final query = db.select(db.appUsage)
-    ..where((t) =>
-        t.day.isBiggerOrEqualValue(start) &
-        t.day.isSmallerThanValue(end) &
-        t.packageName.equals(packageName));
-
-  return query.watch().map(
-        (rows) => rows.fold<int>(0, (sum, r) => sum + r.effectiveSeconds),
-      );
+  final today = ref.watch(todayKeyProvider);
+  return ref.watch(dayPackageSecondsCacheProvider.stream).map((byPkg) {
+    var total = 0;
+    for (var i = 13; i >= 7; i--) {
+      total += byPkg[today.subtract(Duration(days: i))]?[packageName] ?? 0;
+    }
+    return total;
+  });
 });
 
-/// Today's per-app seconds for one package (excludes Ulimit).
+/// Today's per-app seconds for one package (excludes Ulimit). Derived
+/// from the usage cache.
 final appTodayUsageProvider = StreamProvider.family<int, String>((ref, packageName) {
-  final db = ref.watch(databaseProvider);
-  final today = startOfDay(DateTime.now());
-  final query = db.select(db.appUsage)
-    ..where((t) => t.day.equals(today) & t.packageName.equals(packageName));
-  return query.watch().map(
-        (rows) => rows.fold(0, (sum, r) => sum + r.effectiveSeconds),
-      );
+  final today = ref.watch(todayKeyProvider);
+  return ref.watch(dayPackageSecondsCacheProvider.stream).map((byPkg) {
+    return byPkg[today]?[packageName] ?? 0;
+  });
 });
 
-/// Total device screen time for ONE calender day (local). Backs the
-/// Screen Time page's date-strip top card.
+/// Total device screen time for ONE calendar day (local). Backs the
+/// Screen Time page's date-strip top card. Past days are static cache
+/// reads — selecting a day costs nothing.
 final dayScreenTimeProvider = StreamProvider.family<Duration, DateTime>((ref, day) {
-  final db = ref.watch(databaseProvider);
-  final start = startOfDay(day);
-  final query = db.select(db.appUsage)..where((t) => t.day.equals(start));
-  return query.watch().map((rows) => Duration(
-        seconds: rows
-            .where((r) => !isExcludedFromScreenTime(r.packageName))
-            .fold(0, (sum, r) => sum + r.effectiveSeconds),
-      ));
+  final key = startOfDay(day);
+  return ref.watch(dayTotalsCacheProvider.stream).map((totals) {
+    return Duration(seconds: totals[key] ?? 0);
+  });
 });
 
 /// Per-package usage for ONE calendar day (local) — the Screen Time
-/// app list under the selected date.
+/// app list under the selected date. Derived from the usage cache:
+/// selecting any of the 90 strip days is a map lookup.
 final dayUsageByPackageProvider =
     StreamProvider.family<Map<String, int>, DateTime>((ref, day) {
-  final db = ref.watch(databaseProvider);
-  final start = startOfDay(day);
-  final query = db.select(db.appUsage)..where((t) => t.day.equals(start));
-  return query.watch().map((rows) => {
-        for (final r in rows)
-          if (!isExcludedFromScreenTime(r.packageName)) r.packageName: r.effectiveSeconds,
-      });
+  final key = startOfDay(day);
+  return ref.watch(dayPackageSecondsCacheProvider.stream).map((byPkg) {
+    return byPkg[key] ?? const <String, int>{};
+  });
 });
 
-/// One app's per-day foreground seconds for the last [days] days,
-/// oldest→newest (index 0 = days-1 ago … last = today). Feeds the app
-/// info page's full-day history bar graph.
+/// One app's per-day foreground seconds for the last 90 days,
+/// oldest→newest (index 0 = days-89 ago … last = today). Feeds the app
+/// info page's full-day history bar graph. Derived from the usage
+/// cache — the window covers the full range, so this is a fold over
+/// one cached map.
 final appDayHistoryProvider =
     StreamProvider.family<(List<int>, int), String>((ref, packageName) {
-  final db = ref.watch(databaseProvider);
-  final today = startOfDay(DateTime.now());
-  final start = today.subtract(const Duration(days: 89)); // 90 days
-  final query = db.select(db.appUsage)
-    ..where((t) =>
-        t.day.isBiggerOrEqualValue(start) & t.packageName.equals(packageName));
-  return query.watch().map((rows) {
-    final byDay = <DateTime, int>{};
-    for (final r in rows) {
-      byDay.update(startOfDay(r.day.toLocal()), (v) => v + r.effectiveSeconds,
-          ifAbsent: () => r.effectiveSeconds);
-    }
+  final today = ref.watch(todayKeyProvider);
+  return ref.watch(dayPackageSecondsCacheProvider.stream).map((byPkg) {
     final list = <int>[];
     var total = 0;
-    for (var i = 0; i < 90; i++) {
-      final day = start.add(Duration(days: i));
-      final v = byDay[day] ?? 0;
+    for (var i = 89; i >= 0; i--) {
+      final v = byPkg[today.subtract(Duration(days: i))]?[packageName] ?? 0;
       list.add(v);
       total += v;
     }
