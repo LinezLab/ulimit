@@ -6,13 +6,12 @@ import '../../core/native/permissions_channel.dart';
 import '../../data/permissions_providers.dart';
 
 class PermissionsScreen extends ConsumerStatefulWidget {
-  const PermissionsScreen({super.key, required this.onAllGranted});
+  const PermissionsScreen({super.key, required this.onContinue});
 
-  /// Called once every non-optional permission is granted, so the
-  /// caller can advance the router — kept as a callback rather than
-  /// this screen owning navigation, so it's reusable from both first
-  /// launch and Settings → Permissions.
-  final VoidCallback onAllGranted;
+  /// Called when the user chooses to continue, whether or not they
+  /// granted every permission. Permissions are optional and can be
+  /// changed later from Settings → App permissions.
+  final VoidCallback onContinue;
 
   @override
   ConsumerState<PermissionsScreen> createState() => _PermissionsScreenState();
@@ -46,19 +45,14 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
   Widget build(BuildContext context) {
     final permissions = ref.watch(allPermissionsProvider);
 
-    // Biometric and Device Admin are optional (see design) — required
-    // count excludes them. Usage Access is required: it feeds the exact
-    // per-app screen time the dashboard charts need.
-    const notRequired = {PermissionKind.biometric, PermissionKind.deviceAdmin};
     // Onboarding shows only these — Biometrics + VPN & Network are
     // managed from Settings (user request).
     const hiddenInOnboarding = {PermissionKind.biometric, PermissionKind.vpn};
     final shownPermissions =
         permissions.where((p) => !hiddenInOnboarding.contains(p.kind)).toList();
-    final required = permissions.where((p) => !notRequired.contains(p.kind));
-    final grantedCount = required.where((p) => p.granted).length;
-    final requiredTotal = required.length;
-    final allRequiredGranted = grantedCount == requiredTotal;
+    // Purely informational — no permission is compulsory here.
+    final grantedCount = shownPermissions.where((p) => p.granted).length;
+    final total = shownPermissions.length;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -79,14 +73,15 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
               ),
               const SizedBox(height: 12),
               Text(
-                'Ulimit needs a few permissions',
+                'Ulimit works best with a few permissions',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 6),
               Text(
                 'Everything stays on your device — nothing is ever uploaded. '
-                'Each permission only powers the feature next to it.',
+                'Grant what you want now, or skip and change them later from '
+                'Settings → App permissions.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -106,30 +101,29 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
               ClipRRect(
                 borderRadius: BorderRadius.circular(3),
                 child: LinearProgressIndicator(
-                  value: requiredTotal == 0 ? 0 : grantedCount / requiredTotal,
+                  value: total == 0 ? 0 : grantedCount / total,
                   minHeight: 5,
                   backgroundColor: AppColors.stroke,
                   valueColor: AlwaysStoppedAnimation(AppColors.ink),
                 ),
               ),
               const SizedBox(height: 8),
-              Text('$grantedCount of $requiredTotal granted',
+              Text('$grantedCount of $total granted',
                   style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: allRequiredGranted ? widget.onAllGranted : null,
+                  onPressed: widget.onContinue,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.ink,
-                    disabledBackgroundColor: AppColors.surface2,
                     padding: const EdgeInsets.all(15),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
                   ),
                   child: Text(
                     'Continue',
                     style: TextStyle(
-                      color: allRequiredGranted ? AppColors.bg : AppColors.inkFaint,
+                      color: AppColors.bg,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -144,11 +138,10 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
 }
 
 class _PermissionMeta {
-  const _PermissionMeta(this.title, this.description, this.icon, this.optional);
+  const _PermissionMeta(this.title, this.description, this.icon);
   final String title;
   final String description;
   final AppIconName icon;
-  final bool optional;
 }
 
 const _meta = {
@@ -156,46 +149,39 @@ const _meta = {
     'Accessibility',
     'The core engine — detects app usage, enforces limits, and shows the block screen instantly.',
     AppIconName.visibility,
-    false,
   ),
   PermissionKind.vpn: _PermissionMeta(
     'VPN & Network',
     'Creates a local, on-device filter for internet and website blocking.',
     AppIconName.internet,
-    false,
   ),
   PermissionKind.deviceAdmin: _PermissionMeta(
     'Device Admin',
     "Stops Ulimit from being uninstalled or force-stopped to bypass a limit. "
-    "Optional here — you can turn this on later in Parental & Lock.",
+    "You can turn this on later in Parental & Lock.",
     AppIconName.shieldLock,
-    false,
   ),
   PermissionKind.notificationListener: _PermissionMeta(
     'Notification Access',
     'Lets Ulimit batch or mute notifications during focus sessions.',
     AppIconName.notifications,
-    false,
   ),
   PermissionKind.biometric: _PermissionMeta(
     'Biometrics',
-    'Optional — protects your limits from being changed by others.',
+    'Protects your limits from being changed by others.',
     AppIconName.biometric,
-    true,
   ),
   PermissionKind.usageAccess: _PermissionMeta(
     'Usage Access',
-    'Optional — reads the exact per-app screen time from the system '
+    'Reads the exact per-app screen time from the system '
     '(the same source Digital Wellbeing uses) for accurate dashboard charts.',
     AppIconName.chart,
-    true,
   ),
   PermissionKind.overlayPermission: _PermissionMeta(
     'Display Over Apps',
-    'Optional hardening — lets the standalone blocking service show the '
+    'Lets the standalone blocking service show the '
     'block screen itself when accessibility is off.',
     AppIconName.block,
-    true,
   ),
 };
 
@@ -238,7 +224,7 @@ class _PermissionCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 8),
-          _ActionButton(status: status, optional: meta.optional),
+          _ActionButton(status: status),
         ],
       ),
     );
@@ -246,9 +232,8 @@ class _PermissionCard extends ConsumerWidget {
 }
 
 class _ActionButton extends ConsumerWidget {
-  const _ActionButton({required this.status, required this.optional});
+  const _ActionButton({required this.status});
   final PermissionStatus status;
-  final bool optional;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -265,16 +250,15 @@ class _ActionButton extends ConsumerWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: optional ? AppColors.surface2 : AppColors.accent,
-          border: optional ? Border.all(color: AppColors.stroke) : null,
+          color: AppColors.accent,
           borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
         child: Text(
-          optional ? 'Skip' : 'Allow',
+          'Allow',
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: optional ? AppColors.inkDim : AppColors.bg,
+            color: AppColors.bg,
           ),
         ),
       ),
@@ -299,9 +283,7 @@ class _ActionButton extends ConsumerWidget {
         await NativePermissions.requestDeviceAdmin();
         ref.read(deviceAdminAcknowledgedProvider.notifier).state = true;
       case PermissionKind.biometric:
-        // "Skip" for the optional card — nothing to request, just move
-        // on; availability is a device capability, not a togglable
-        // permission, so there's nothing else to do here.
+        // Device capability, not a togglable permission — nothing to request.
         return;
       case PermissionKind.usageAccess:
         await NativePermissions.openUsageAccessSettings();

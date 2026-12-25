@@ -17,7 +17,6 @@ import 'data/restriction_providers.dart';
 import 'data/usage_tracker.dart';
 import 'data/usage_stats_sync.dart';
 import 'data/website_providers.dart';
-import 'features/onboarding/permissions_recovery_screen.dart';
 import 'features/onboarding/permissions_screen.dart';
 
 void main() {
@@ -176,17 +175,9 @@ class _UlimitAppState extends ConsumerState<UlimitApp> with WidgetsBindingObserv
       onAccessibilityReady: () => ref.read(enforcementSyncProvider).push(),
     )..start();
 
-    // Persist "onboarding completed" as soon as every required
-    // permission is granted — covers both the Continue-tap path and the
-    // user granting everything and letting the watch below flip the
-    // gate without ever touching Continue.
-    ref.listen(requiredPermissionsGrantedProvider, (previous, next) {
-      if (next && !(previous ?? false)) {
-        ref.read(settingsControllerProvider).setPermissionsOnboardingCompleted(true);
-      }
-    });
-
-    final permissionsGranted = ref.watch(requiredPermissionsGrantedProvider);
+    // Onboarding is complete once the user taps Continue, even if some
+    // permissions were skipped. Permissions are never a hard gate; they
+    // can be granted later from Settings → App permissions.
     final onboardingCompleted =
         ref.watch(permissionsOnboardingCompletedProvider).valueOrNull ?? false;
     final themeMode = _resolveThemeMode(ref.watch(themeModeProvider).valueOrNull ?? 'system');
@@ -197,38 +188,22 @@ class _UlimitAppState extends ConsumerState<UlimitApp> with WidgetsBindingObserv
     // of a newly selected appearance is consistent.
     AppColors.use(themeMode == ThemeMode.light ? Brightness.light : Brightness.dark);
 
-    // The gate: until every required permission is granted, the app
-    // shows nothing but the permissions screen — there's no route to
-    // Home, Focus, or any control screen with the enforcement engine
-    // half-wired, which would just be a UI that lies about what it's
-    // doing. Two distinct MaterialApp branches (rather than swapping
-    // `home` on one instance) keeps go_router's own Navigator fully
-    // out of the picture until it's actually needed.
-    //
-    // Users who completed onboarding before (flag persisted in the DB)
-    // get the compact re-enable screen instead of the full wizard:
-    // Android resets accessibility / notification-listener grants on
-    // EVERY app update, so a repeat of the 5-card onboarding every time
-    // a new APK lands is not a "first launch".
-    if (!permissionsGranted) {
+    // The only gate is the first-run onboarding: it stops blocking the
+    // app as soon as the user presses Continue, whether or not they
+    // granted every permission. Permissions remain optional and are
+    // managed from Settings → App permissions.
+    if (!onboardingCompleted) {
       return MaterialApp(
         title: 'Ulimit',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: themeMode,
-        home: onboardingCompleted
-            ? PermissionsRecoveryScreen(onReEnabled: () {
-                // no-op — the provider watch above handles the transition
-                // the instant permissionsGranted flips true.
-              })
-            : PermissionsScreen(
-                onAllGranted: () {
-                  // Persist completion so future updates use the
-                  // recovery screen rather than this wizard again.
-                  ref.read(settingsControllerProvider).setPermissionsOnboardingCompleted(true);
-                },
-              ),
+        home: PermissionsScreen(
+          onContinue: () {
+            ref.read(settingsControllerProvider).setPermissionsOnboardingCompleted(true);
+          },
+        ),
       );
     }
 
