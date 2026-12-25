@@ -13,13 +13,24 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Needed so the version step can read all existing release tags.
+          fetch-depth: 0
 
       - name: Determine release version
         id: version
-        # Runs #1 and #2 never reached a build, so offset by two to make
-        # the first successful release v0.0.1. Later main pushes increment
-        # the patch number automatically.
-        run: echo "app=0.0.$(( ${{ github.run_number }} - 2 ))" >> "$GITHUB_OUTPUT"
+        # First release is v0.0.1; each later release increments the patch.
+        # Deriving from tags (not the run number) keeps numbering stable even
+        # if a build run fails.
+        run: |
+          latest=$(git tag --list 'v0.0.*' --sort=-v:refname | head -n1)
+          if [ -z "$latest" ]; then
+            app="0.0.1"
+          else
+            app="0.0.$(( ${latest##*.} + 1 ))"
+          fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "Release version: v$app"
 
       # Must match the toolchain the project is developed against:
       # Gradle 8.14 + AGP 8.11.1 + Kotlin 2.1 + JDK 17 (see android/

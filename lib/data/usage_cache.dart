@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'db/app_database.dart';
 import 'providers.dart';
 import 'screen_time_filter.dart';
+import 'usage_merge.dart';
 
 /// The in-memory usage cache.
 ///
