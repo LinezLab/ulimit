@@ -8,6 +8,7 @@ import 'db/app_database.dart';
 import 'db/tables.dart';
 import 'permissions_providers.dart';
 import 'screen_time_filter.dart';
+import 'usage_cache.dart';
 import 'usage_merge.dart';
 import 'usage_tracker.dart';
 
